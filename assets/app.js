@@ -152,10 +152,11 @@
       <label class="f">رقم موبايلك <span class="muted">(عشان توصلك مهامك)</span><input name="phone" required inputmode="tel" pattern="[0-9+ ]{8,20}" placeholder="01xxxxxxxxx" value="${esc(saved.phone || '')}"></label>
       <div class="f"><b style="font-size:14px">صورتك <span class="muted">(اختياري)</span></b>
         <div class="photo-pick" style="margin-top:6px"><div class="av lg" id="pv">${initials(ext ? S.ext.name : saved.name || '؟')}</div><input type="file" accept="image/*" id="ph" style="flex:1"></div></div>
-      ${ext || API.DEMO ? '' : `<label class="f">كود الفريق <span class="muted">(من الإدارة، أو ثبّت إضافة KhiamDesk فيتسجل تلقائي)</span><input name="key" required value="${esc(saved.key || '')}"></label>`}
+      ${ext || API.DEMO ? '' : `<div class="f" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;font-size:13px">🧩 <b>الدخول بيتم من إضافة KhiamDesk.</b><br>لو الإضافة عندك، حدّثها لآخر نسخة (4.1) (من chrome://extensions اضغط «تحديث»)، وبعدين اعمل ريفريش للصفحة دي.<br><a href="${esc(C.extensionStoreUrl)}" target="_blank" rel="noopener">تثبيت KhiamDesk من كروم ويب ستور ↗</a></div>
+      <details class="f" style="font-size:12px"${saved.key ? ' open' : ''}><summary class="muted" style="cursor:pointer">دخول بكود الفريق (للإدارة فقط)</summary><input name="key" value="${esc(saved.key || '')}" style="margin-top:6px"></details>`}
       <p class="muted" style="font-size:13px;color:#b91c1c;min-height:18px" id="le">${err === 'bad_key' ? 'كود الفريق غير صحيح.' : err === 'need_phone' ? 'اكتب رقم موبايلك لإكمال التسجيل.' : err && err !== 'not_registered' ? 'تعذّر الاتصال بالسيرفر: ' + esc(err) : ''}</p>
       <button class="btn pri" style="width:100%;padding:12px">دخول ←</button>
-      ${ext ? '' : `<p class="muted" style="font-size:12px;text-align:center;margin-bottom:0">💡 مع إضافة KhiamDesk الدخول بيحصل لوحده وبتتزامن الوردية والأوردرات.</p>`}
+      
     </form></div>`;
     let photo = '';
     $('#ph').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; photo = await shrink(f, 200); $('#pv').innerHTML = `<img src="${photo}">`; };
@@ -164,6 +165,7 @@
       const f = new FormData(e.target);
       S.name = String(f.get('name')).trim(); S.key = ext ? S.ext.key : API.DEMO ? 'demo' : String(f.get('key') || '').trim();
       const phone = String(f.get('phone')).trim();
+      if (!S.key) { $('#le').textContent = 'افتح الصفحة من كروم اللي فيه إضافة KhiamDesk (آخر نسخة)، والدخول هيتم باسمك من الإضافة.'; return; }
       $('#le').textContent = '⏳ جارٍ الدخول…';
       const r = await call('login', { phone, photo }).catch((x) => ({ ok: false, error: x.message }));
       if (!r || r.ok === false) { $('#le').textContent = r && r.error === 'bad_key' ? 'كود الفريق غير صحيح.' : 'تعذّر الدخول: ' + (r && r.error); return; }
@@ -224,9 +226,12 @@
   }
   function shift(state) {
     if (!hasExt()) { toast('الوردية بتتسجل من إضافة KhiamDesk. حدّث الإضافة الأول.', 'warn'); return; }
+    const fresh = myState() === 'off' && state !== 'off';
     toExt('shift', { state });
     S.ext.state = state; S.ext.since = Date.now();
     renderTop();
+    // شيفت جديد: المهام ترجع صفر (السيرفر بيصفّرها لما توصله الحالة من الإضافة)
+    if (fresh) { S.data.done = []; if (S.tab === 'home') renderHome(); setTimeout(refresh, 4000); }
     toast(state === 'working' ? '▶ بالتوفيق في الشيفت!' : state === 'break' ? '🍽️ بريك سعيد' : state === 'rest' ? '☕ استراحة' : 'تم');
   }
 
