@@ -1,8 +1,8 @@
 // إعدادات موقع فريق خيام. كلها قيم عامة (آمنة في GitHub).
 // مفتاح الفريق نفسه لا يُكتب هنا: الموقع يأخذه من إضافة KhiamDesk عند كل موظف.
 window.KHIAM = {
-  supabaseUrl: 'https://jknxzcblzovppdbkdyab.supabase.co',
-  supabaseKey: 'sb_publishable_FYFC2ZhbIoWcdHrLl5View_w0xJ6GfS',
+  supabaseUrl: 'https://fontjbexdgrtpocliovf.supabase.co',
+  supabaseKey: 'sb_publishable_sTdD7XaVbxvwPoPgho4vrQ_Y8HX3Mgb',
   teamLeader: 'حسام رمضان',
   // فيديو الشرح (إزالة النجمة، الأوت أوف ستوك، تاجس الكونفرميشن)
   helpVideo: 'https://drive.google.com/file/d/1Dq1Qvmc0yfesUUQSNj2VjVApobknrla5/preview',
