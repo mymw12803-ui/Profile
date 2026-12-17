@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>خيام · لوحة الإدارة</title>
+<link rel="icon" href="assets/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .wrap.adm{grid-template-columns:1fr}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+  th{font-size:12px;color:var(--muted);font-weight:600;background:#faf7f2;position:sticky;top:0}
+  tr.click{cursor:pointer}tr.click:hover td{background:#faf7f2}
+  .who{display:flex;gap:8px;align-items:center;font-weight:700}
+  .flag{color:#b45309;font-weight:700}
+  .sum{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+  @media(max-width:800px){.sum{grid-template-columns:repeat(2,1fr)}}
+  .sum .card{text-align:center;padding:14px}.sum b{font-size:28px;display:block}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:150px}
+  .hand{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:#fff}
+  .hand .h{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/admin.js"></script>
+</body>
+</html>
