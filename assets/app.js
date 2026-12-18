@@ -24,9 +24,21 @@
       S.ext = d.data || {}; S.extSeen = true;
       if (first) boot();
       else { renderTop(); if (S.tab === 'home') renderHomeLive(); }
+      // الحالة اتغيّرت في الإضافة (بدأ / بريك / أنهى): السيرفر يعرف فوراً
+      if (S.data && S.ext.state !== S.beatState) siteBeat().then(() => setTimeout(refresh, 1500));
     } else if (d.kind === 'ack') toast(d.text || 'تم', 'ok');
   });
   const hasExt = () => !!(S.ext && S.ext.name);
+  // الموقع نفسه بيبلّغ السيرفر بحالة الوردية وأرقام الإضافة (احتياطي لنبضة الإضافة، بنفس إعدادات الموقع)
+  async function siteBeat() {
+    if (!hasExt() || !S.name || !S.key) return;
+    const me = S.ext.me || {}, p = { state: S.ext.state || 'off', version: S.ext.version || '' };
+    if (S.ext.me) Object.assign(p, { orders: me.orders || 0, msgs: me.msgs || 0, comments: me.comments || 0 });
+    if (S.ext.cpm) p.cpm = S.ext.cpm;
+    if (document.visibilityState === 'visible') p.place = 'site';
+    S.beatState = p.state;
+    try { await API.call({ a: 'beat', name: S.name, key: S.key, ...p }); } catch (_) {}
+  }
 
   // ------------------------------------------------------------ helpers
   function toast(text, kind = '') {
@@ -117,6 +129,7 @@
     sendReminders();
   }
   async function refresh() {
+    await siteBeat();
     const r = await call('state').catch(() => null);
     if (!r || r.ok === false) return;
     const before = S.data;
