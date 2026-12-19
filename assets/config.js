@@ -13,5 +13,7 @@ window.KHIAM = {
   defaultGoal: 5,
   // الموظفة التي تظهر لها مهمة Abandoned Cart على Shopify
   abandonedCartNames: ['منار', 'Manar'],
+  // رقم إضافة KhiamDesk على كروم ويب ستور: الموقع بيكلمها مباشرة لو الربط العادي مش شغال
+  extensionIds: ['mmlelfgmkapnhdakbijamfeaaofhjaib'],
   extensionStoreUrl: 'https://chromewebstore.google.com/search/KhiamDesk',
 };

@@ -15,24 +15,42 @@
   const S = { name: '', key: '', ext: null, extSeen: false, data: null, tab: LS.get('kd_tab', 'home'), chat: { msgs: [], since: 0, room: 'all', unread: {} }, polling: 0 };
 
   // ------------------------------------------------------------ bridge with the extension
-  const toExt = (cmd, extra = {}) => window.postMessage({ __khiam: 'site', cmd, ...extra }, '*');
+  const toExt = (cmd, extra = {}) => {
+    if (S.viaId && !S.viaPage) return askExt(S.viaId, { cmd, ...extra }).then(() => { if (cmd === 'shift') setTimeout(pullExt, 700); });
+    window.postMessage({ __khiam: 'site', cmd, ...extra }, '*');
+  };
+  // طريق تاني مباشر للإضافة (4.1.1)، لو سكربت الربط مش شغال في الصفحة
+  const askExt = (id, msg) => new Promise((res) => {
+    try { chrome.runtime.sendMessage(id, { type: 'site', ...msg }, (r) => { void chrome.runtime.lastError; res(r || null); }); } catch (_) { res(null); }
+    setTimeout(() => res(null), 4000);
+  });
+  async function pullExt() {
+    if (S.viaPage || API.DEMO || !(window.chrome && chrome.runtime && chrome.runtime.sendMessage)) return;
+    for (const id of C.extensionIds || []) {
+      const r = await askExt(id, { cmd: 'info' });
+      if (r && r.ok && !S.viaPage) { S.viaId = id; onInfo(r.data); return; }
+    }
+  }
   window.addEventListener('message', (e) => {
     if (e.source !== window || !e.data || e.data.__khiam !== 'ext') return;
     const d = e.data;
-    if (d.kind === 'info') {
+    if (d.kind === 'info') { S.viaPage = true; onInfo(d.data); } else if (d.kind === 'ack') toast(d.text || 'تم', 'ok');
+  });
+  function onInfo(data) {
       const first = !S.extSeen;
-      S.ext = d.data || {}; S.extSeen = true;
-      if (first) boot();
-      else { renderTop(); if (S.tab === 'home') renderHomeLive(); }
+      S.ext = data || {}; S.extSeen = true;
+      if (first && !S.booted) boot();
+      else if (S.data) { renderTop(); if (S.tab === 'home') renderHomeLive(); }
       // الحالة اتغيّرت في الإضافة (بدأ / بريك / أنهى): السيرفر يعرف فوراً
       if (S.data && S.ext.state !== S.beatState) siteBeat().then(() => setTimeout(refresh, 1500));
-    } else if (d.kind === 'ack') toast(d.text || 'تم', 'ok');
-  });
+  }
   const hasExt = () => !!(S.ext && S.ext.name);
+  // الإضافة شغالة وبتبلّغ السيرفر، حتى لو الصفحة دي مش شايفاها (متصفح أو بروفايل تاني)
+  const extLive = () => hasExt() || !!(S.data && S.data.me && S.data.me.ext_at && Date.now() - new Date(S.data.me.ext_at) < 180000);
   // الموقع نفسه بيبلّغ السيرفر بحالة الوردية وأرقام الإضافة (احتياطي لنبضة الإضافة، بنفس إعدادات الموقع)
   async function siteBeat() {
     if (!hasExt() || !S.name || !S.key) return;
-    const me = S.ext.me || {}, p = { state: S.ext.state || 'off', version: S.ext.version || '' };
+    const me = S.ext.me || {}, p = { state: S.ext.state || 'off', since: S.ext.since || 0, version: S.ext.version || '' };
     if (S.ext.me) Object.assign(p, { orders: me.orders || 0, msgs: me.msgs || 0, comments: me.comments || 0 });
     if (S.ext.cpm) p.cpm = S.ext.cpm;
     if (document.visibilityState === 'visible') p.place = 'site';
@@ -129,6 +147,7 @@
     sendReminders();
   }
   async function refresh() {
+    if (!S.viaPage) await pullExt();
     await siteBeat();
     const r = await call('state').catch(() => null);
     if (!r || r.ok === false) return;
@@ -235,10 +254,10 @@
     set('sBrk', () => shift('break'));
     set('sBack', () => shift('working'));
     set('sEnd', endShift);
-    $('#extWarn').innerHTML = hasExt() ? '' : `<div class="ext-warn">⚠️ إضافة KhiamDesk مش متصلة بالموقع على الجهاز ده، فأوردراتك وحالة الوردية مش هتتحدث تلقائي. <a href="${esc(C.extensionStoreUrl)}" target="_blank">حدّث الإضافة</a> ثم اعمل Refresh للصفحة.</div>`;
+    $('#extWarn').innerHTML = extLive() ? '' : `<div class="ext-warn">⚠️ الصفحة دي مش شايفة إضافة KhiamDesk. افتح الموقع من الإضافة نفسها: اضغط أيقونة KhiamDesk ثم «🌐 موقع الفريق»، من نفس المتصفح ونفس الحساب اللي شغال عليه ميتا (مش نافذة خفية). ولو نسخة الإضافة أقل من 4.1.1 <a href="${esc(C.extensionStoreUrl)}" target="_blank">حدّثها</a>.</div>`;
   }
   function shift(state) {
-    if (!hasExt()) { toast('الوردية بتتسجل من إضافة KhiamDesk. حدّث الإضافة الأول.', 'warn'); return; }
+    if (!hasExt()) { toast(extLive() ? 'اضغط الزرار ده من شريط KhiamDesk في ميتا. إنهاء الشيفت بس هو اللي من هنا.' : 'الوردية بتتسجل من إضافة KhiamDesk، والصفحة دي مش شايفاها.', 'warn'); return; }
     const fresh = myState() === 'off' && state !== 'off';
     toExt('shift', { state });
     S.ext.state = state; S.ext.since = Date.now();
@@ -371,6 +390,7 @@
       const r = await call('end_shift', { note, orders: o, manual_orders: manual, done_count: list.length - left.length, task_count: list.length });
       if (!r || !r.ok) { $('#hgo', md).disabled = false; toast('تعذّر الإرسال، جرّب تاني', 'warn'); return; }
       if (hasExt()) { toExt('shift', { state: 'off', note }); S.ext.state = 'off'; }
+      else toast('⏳ الإضافة هتقفل الشيفت عندها خلال دقيقة', 'ok');
       LS.set('kd_hand_draft', '');
       md.remove();
       const eff = manual !== '' ? Math.max(o, +manual) : o;
@@ -425,7 +445,7 @@
       <button class="btn pri">حفظ</button></form>
       <div class="stack"><div class="card"><h2>🔔 الإشعارات</h2><p id="nst" class="muted"></p><button class="btn" id="nOn">تفعيل الإشعارات</button> <button class="btn ghost" id="nTest">تجربة إشعار</button></div>
       <div class="card"><h2>🎓 العرض التقديمي</h2><p class="muted">شرح سريع للموقع وكل أقسامه.</p><button class="btn" id="tourAgain">▶ اعرض الشرح تاني</button></div>
-      <div class="card"><h2>🧩 الإضافة</h2><p>${hasExt() ? `🟢 متصلة · إصدار ${esc(S.ext.version || '')}` : '🔴 غير متصلة'}</p>${hasExt() ? '' : '<button class="btn ghost" id="logout">تسجيل خروج</button>'}</div></div></div>`;
+      <div class="card"><h2>🧩 الإضافة</h2><p>${hasExt() ? `🟢 متصلة · إصدار ${esc(S.ext.version || '')}` : (extLive() ? '🟢 شغالة وبتبلّغ السيرفر (من متصفح أو بروفايل تاني)' : '🔴 غير متصلة')}</p>${hasExt() ? '' : '<button class="btn ghost" id="logout">تسجيل خروج</button>'}</div></div></div>`;
     let photo;
     $('#ph2').onchange = async (e) => { const f = e.target.files[0]; if (f) { photo = await shrink(f, 200); $('#pf .av').innerHTML = `<img src="${photo}">`; } };
     $('#pf').onsubmit = async (e) => {
@@ -586,7 +606,7 @@
 
   // ------------------------------------------------------------ start
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.booted) { refresh(); chatLoop(); } });
-  toExt('hello');
+  toExt('hello'); pullExt();
   const helloT = setInterval(() => { if (S.extSeen) clearInterval(helloT); else toExt('hello'); }, 400);
   setTimeout(() => { clearInterval(helloT); if (!S.extSeen) boot(); }, 1600);
 })();
